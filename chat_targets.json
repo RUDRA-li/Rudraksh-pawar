@@ -1,0 +1,15 @@
+
+{
+  "targets": [
+    {
+      "name": "My Group",
+      "type": "group",
+      "id": "1831742647899988"
+    },
+    {
+      "name": "My Friend",
+      "type": "dm",
+      "id": ""
+    }
+  ]
+}
