@@ -1,18 +1,113 @@
-services:
-  - type: web
-    name: group-locker
-    runtime: python
-    buildCommand: pip install -r requirements.txt
-    startCommand: gunicorn --workers 1 --threads 8 --timeout 120 app:app
-    plan: starter
-    disk:
-      name: group-locker-data
-      mountPath: /opt/render/project/src/data
-      sizeGB: 1
-    envVars:
-      - key: DATA_DIR
-        value: /opt/render/project/src/data
-      - key: CONFIG_FILE
-        value: /opt/render/project/src/data/config.json
-      - key: MESSAGES_FILE
-        value: /opt/render/project/src/data/messages.txt
+# Group Locker
+
+Instagram Group Automation Dashboard built with Flask and Python.
+
+## Features
+
+- Instagram session login
+- Group Thread ID configuration
+- Group Name Changer
+- Upload messages using a TXT file
+- Multiple messages supported
+- Messages cycle from the beginning after the last message
+- Configurable message interval (10–60 seconds)
+- Configurable name changer interval (5–300 seconds)
+- Combined START and STOP controls
+- Shared Live Logs panel
+- Persistent configuration and message storage using Render Disk
+
+## Project Structure
+
+```text
+group-locker/
+│
+├── app.py
+├── requirements.txt
+├── render.yaml
+├── README.md
+│
+├── templates/
+│   └── index.html
+│
+└── static/
+    ├── style.css
+    └── app.js
+```
+
+## Installation
+
+### 1. Clone the repository
+
+```bash
+git clone YOUR_GITHUB_REPOSITORY_URL
+cd group-locker
+```
+
+### 2. Install dependencies
+
+```bash
+pip install -r requirements.txt
+```
+
+### 3. Run locally
+
+```bash
+python app.py
+```
+
+Open:
+
+```text
+http://127.0.0.1:5000
+```
+
+## Deploy on Render
+
+1. Push all project files to GitHub.
+2. Open https://render.com/.
+3. Create a new Blueprint.
+4. Connect your GitHub repository.
+5. Render will detect `render.yaml`.
+6. Review the service and disk configuration.
+7. Deploy the application.
+
+## Using the Dashboard
+
+1. Open your deployed dashboard.
+2. Connect your Instagram account using a valid session.
+3. Enter the Group Thread ID.
+4. Enter the group name you want to maintain.
+5. Set the name changer interval.
+6. Upload a `messages.txt` file.
+7. Set the message interval.
+8. Press START to start both features.
+9. Press STOP to stop automation.
+
+## Message File Format
+
+Create a file named `messages.txt`.
+
+Write one message per line:
+
+```text
+Hello everyone!
+Welcome to the group.
+Have a great day!
+```
+
+Each non-empty line is treated as a separate message.
+
+## Important Notes
+
+- Use only groups you manage or have permission to automate.
+- Make sure group participants have agreed to recurring automated messages.
+- Instagram may restrict automated activity.
+- Stop automation if Instagram displays a security challenge, checkpoint, rate-limit warning, or account restriction.
+- Do not share your Instagram session ID with anyone.
+- Use HTTPS when accessing the deployed dashboard.
+- Keep your Render persistent disk enabled to preserve configuration and messages.
+- This project uses the unofficial `instagrapi` library and is not an official Instagram product.
+
+## License
+
+For personal and authorized use only.
