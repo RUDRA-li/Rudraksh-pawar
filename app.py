@@ -11,9 +11,9 @@ from flask import Flask, request, jsonify, render_template
 from instagrapi import Client
 
 
-# --------------------------------------------------
-# APP AND FILE CONFIGURATION
-# --------------------------------------------------
+# ==================================================
+# APP CONFIGURATION
+# ==================================================
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 64 * 1024
@@ -33,9 +33,9 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 
-# --------------------------------------------------
-# LOCKS AND WORKER
-# --------------------------------------------------
+# ==================================================
+# LOCKS AND GLOBAL VARIABLES
+# ==================================================
 
 state_lock = threading.RLock()
 client_lock = threading.RLock()
@@ -49,9 +49,9 @@ stop_event = threading.Event()
 messages = []
 
 
-# --------------------------------------------------
+# ==================================================
 # APP STATE
-# --------------------------------------------------
+# ==================================================
 
 state = {
     "thread_id": "",
@@ -74,9 +74,9 @@ state = {
 }
 
 
-# --------------------------------------------------
+# ==================================================
 # LOGGING
-# --------------------------------------------------
+# ==================================================
 
 def add_log(message):
     timestamp = datetime.now().strftime("%H:%M:%S")
@@ -93,17 +93,30 @@ def safe_error(error):
     return str(error).replace("\n", " ")[:300]
 
 
-# --------------------------------------------------
-# SECURITY / RATE-LIMIT PROTECTION
-# --------------------------------------------------
+# ==================================================
+# SECURITY PROTECTION
+# ==================================================
 
 def is_security_or_limit_error(error):
     """
-    These errors stop ALL automation.
-    The app does not retry or attempt to bypass them.
+    Stop all automation for Instagram security,
+    login, checkpoint, challenge, or rate-limit errors.
     """
 
     message = safe_error(error).lower()
+
+    status_code = getattr(error, "status_code", None)
+
+    response = getattr(error, "response", None)
+
+    if response is not None:
+        status_code = (
+            status_code
+            or getattr(response, "status_code", None)
+        )
+
+    if status_code == 429:
+        return True
 
     security_terms = [
         "429",
@@ -129,21 +142,20 @@ def is_security_or_limit_error(error):
 
 def stop_for_security_error(feature, error):
     add_log(
-        f"SECURITY STOP: {feature} stopped. "
-        f"Instagram reported: {safe_error(error)}"
+        f"SECURITY STOP: {feature}: {safe_error(error)}"
     )
 
     add_log(
-        "All automation has been stopped. "
-        "Check your Instagram account before restarting."
+        "All automation stopped. Check your Instagram "
+        "account before manually restarting."
     )
 
     stop_event.set()
 
 
-# --------------------------------------------------
+# ==================================================
 # MESSAGE FILE HANDLING
-# --------------------------------------------------
+# ==================================================
 
 def parse_messages(content):
     result = []
@@ -174,26 +186,30 @@ def load_messages():
     global messages
 
     try:
-        if not MESSAGES_FILE.exists():
-            messages = []
-        else:
+        if MESSAGES_FILE.exists():
             content = MESSAGES_FILE.read_text(
                 encoding="utf-8-sig"
             )
 
-            messages = parse_messages(content)
+            loaded = parse_messages(content)
+        else:
+            loaded = []
 
     except Exception as error:
-        messages = []
-        logger.error("Could not load messages: %s", safe_error(error))
+        loaded = []
+        logger.error(
+            "Could not load messages: %s",
+            safe_error(error)
+        )
 
     with state_lock:
+        messages = loaded
         state["messages_count"] = len(messages)
 
 
-# --------------------------------------------------
+# ==================================================
 # CONFIGURATION
-# --------------------------------------------------
+# ==================================================
 
 def save_config():
     with state_lock:
@@ -245,27 +261,33 @@ def load_config():
             )
 
     except Exception as error:
-        logger.error("Config loading error: %s", safe_error(error))
+        logger.error(
+            "Config loading error: %s",
+            safe_error(error)
+        )
 
 
 def update_config(data):
+    with state_lock:
+        old_thread_id = state["thread_id"]
+        old_locked_name = state["locked_name"]
+        old_interval = state["interval"]
+        old_message_interval = state["message_interval"]
+
     thread_id = str(
-        data.get("thread_id", state["thread_id"])
+        data.get("thread_id", old_thread_id)
     ).strip()
 
     locked_name = str(
-        data.get("locked_name", state["locked_name"])
+        data.get("locked_name", old_locked_name)
     ).strip()
 
     interval = int(
-        data.get("interval", state["interval"])
+        data.get("interval", old_interval)
     )
 
     message_interval = int(
-        data.get(
-            "message_interval",
-            state["message_interval"]
-        )
+        data.get("message_interval", old_message_interval)
     )
 
     if not thread_id:
@@ -281,10 +303,14 @@ def update_config(data):
         raise ValueError("Group name must be 80 characters or less.")
 
     if not 5 <= interval <= 300:
-        raise ValueError("Name Changer interval must be 5–300 seconds.")
+        raise ValueError(
+            "Name Changer interval must be 5–300 seconds."
+        )
 
     if not 10 <= message_interval <= 60:
-        raise ValueError("Message interval must be 10–60 seconds.")
+        raise ValueError(
+            "Message interval must be 10–60 seconds."
+        )
 
     with state_lock:
         state["thread_id"] = thread_id
@@ -295,90 +321,83 @@ def update_config(data):
     save_config()
 
 
-# --------------------------------------------------
+# ==================================================
 # INSTAGRAM CLIENT
-# --------------------------------------------------
+# ==================================================
 
 def get_client():
     with client_lock:
         return client
 
 
-# --------------------------------------------------
+# ==================================================
 # NAME CHANGER
-# --------------------------------------------------
+# ==================================================
 
 def run_name_changer(active_client, thread_id, target_name):
-    """
-    Checks the group title and changes it when necessary.
-    Ordinary errors are logged without stopping Message Sender.
-    """
 
     thread = active_client.direct_thread(
         int(thread_id),
         amount=1
     )
 
-    current_title = getattr(thread, "thread_title", "") or ""
+    current_title = (
+        getattr(thread, "thread_title", "") or ""
+    )
 
     with state_lock:
         state["current_name"] = current_title or "—"
 
-    if current_title != target_name:
-        active_client.direct_thread_update_title(
-            int(thread_id),
-            target_name
+    if current_title == target_name:
+        add_log(
+            f"Group name is already locked: {target_name}"
         )
+        return
 
-        # Verify the change by reading the group again.
-        updated_thread = active_client.direct_thread(
-            int(thread_id),
-            amount=1
-        )
+    active_client.direct_thread_update_title(
+        int(thread_id),
+        target_name
+    )
 
-        verified_name = (
-            getattr(updated_thread, "thread_title", "") or ""
-        )
+    # Verify the title after updating.
+    updated_thread = active_client.direct_thread(
+        int(thread_id),
+        amount=1
+    )
 
-        with state_lock:
-            state["current_name"] = verified_name or "—"
+    verified_name = (
+        getattr(updated_thread, "thread_title", "") or ""
+    )
 
-        if verified_name == target_name:
-            add_log(f"Group name updated: {target_name}")
-        else:
-            add_log(
-                "Name update was requested, but verification "
-                "did not confirm the new title."
-            )
+    with state_lock:
+        state["current_name"] = verified_name or "—"
 
+    if verified_name == target_name:
+        add_log(f"Group name updated: {target_name}")
     else:
-        add_log(f"Group name is already locked: {target_name}")
+        add_log(
+            "Name update requested, but verification "
+            "did not confirm the new title."
+        )
 
 
-# --------------------------------------------------
+# ==================================================
 # MESSAGE SENDER
-# --------------------------------------------------
+# ==================================================
 
 def send_group_message(active_client, thread_id, message):
+
     active_client.direct_send(
         message,
         thread_ids=[int(thread_id)]
     )
 
 
-# --------------------------------------------------
+# ==================================================
 # COMBINED WORKER
-# --------------------------------------------------
+# ==================================================
 
 def worker():
-    """
-    Both features run under one worker and one START/STOP control.
-
-    Ordinary Message Sender errors pause only Message Sender.
-    Name Changer continues running.
-
-    Security and rate-limit errors stop everything.
-    """
 
     add_log("Combined automation started.")
 
@@ -386,11 +405,16 @@ def worker():
     next_message_send = 0
 
     message_position = 0
+    last_messages_signature = None
+
     message_sender_paused = False
+    waiting_log_shown = False
 
     try:
+
         while not stop_event.is_set():
 
+            # Read current configuration and messages.
             with state_lock:
                 thread_id = state["thread_id"]
                 target_name = state["locked_name"]
@@ -403,7 +427,7 @@ def worker():
             active_client = get_client()
 
             if active_client is None:
-                add_log("Instagram session is disconnected.")
+                add_log("Instagram session disconnected.")
                 break
 
             if not thread_id:
@@ -412,13 +436,45 @@ def worker():
 
             current_time = time.monotonic()
 
-            # --------------------------------------
+            # ------------------------------------------
+            # DETECT NEW OR UPDATED MESSAGE FILE
+            # ------------------------------------------
+
+            signature = tuple(current_messages)
+
+            if signature != last_messages_signature:
+
+                last_messages_signature = signature
+                message_position = 0
+                next_message_send = 0
+
+                if current_messages:
+                    add_log(
+                        f"Message list loaded: "
+                        f"{len(current_messages)} messages."
+                    )
+
+                    waiting_log_shown = False
+
+                else:
+                    if not waiting_log_shown:
+                        add_log(
+                            "Message Sender is waiting for messages.txt."
+                        )
+
+                        waiting_log_shown = True
+
+                with state_lock:
+                    state["message_index"] = 0
+
+            # ------------------------------------------
             # NAME CHANGER
-            # --------------------------------------
+            # ------------------------------------------
 
             if current_time >= next_name_check:
 
                 try:
+
                     run_name_changer(
                         active_client,
                         thread_id,
@@ -434,7 +490,7 @@ def worker():
                         )
                         break
 
-                    # Ordinary name errors do not stop the worker.
+                    # Ordinary errors do not stop the worker.
                     add_log(
                         "Name Changer error: "
                         + safe_error(error)
@@ -447,9 +503,9 @@ def worker():
             if stop_event.is_set():
                 break
 
-            # --------------------------------------
+            # ------------------------------------------
             # MESSAGE SENDER
-            # --------------------------------------
+            # ------------------------------------------
 
             if (
                 current_messages
@@ -462,6 +518,7 @@ def worker():
                 ]
 
                 try:
+
                     send_group_message(
                         active_client,
                         thread_id,
@@ -475,6 +532,7 @@ def worker():
                         f"{current_message[:70]}"
                     )
 
+                    # Move to the next message.
                     message_position = (
                         message_position + 1
                     ) % len(current_messages)
@@ -495,16 +553,15 @@ def worker():
                         )
                         break
 
-                    # Important:
-                    # Pause ONLY Message Sender.
-                    # Name Changer remains active.
+                    # Pause only the Message Sender.
+                    # Name Changer continues working.
                     message_sender_paused = True
 
                     with state_lock:
                         state["message_sender_paused"] = True
 
                     add_log(
-                        "Message Sender paused after an error: "
+                        "Message Sender paused after ordinary error: "
                         + safe_error(error)
                     )
 
@@ -512,9 +569,9 @@ def worker():
                         "Name Changer will continue running."
                     )
 
-            # --------------------------------------
+            # ------------------------------------------
             # WAIT
-            # --------------------------------------
+            # ------------------------------------------
 
             stop_event.wait(1)
 
@@ -522,6 +579,7 @@ def worker():
 
         if is_security_or_limit_error(error):
             stop_for_security_error("Worker", error)
+
         else:
             add_log(
                 "Worker error: " + safe_error(error)
@@ -535,12 +593,13 @@ def worker():
         add_log("Combined automation stopped.")
 
 
-# --------------------------------------------------
+# ==================================================
 # LOGIN
-# --------------------------------------------------
+# ==================================================
 
 @app.route("/api/login", methods=["POST"])
 def api_login():
+
     global client
 
     data = request.get_json(silent=True) or {}
@@ -555,17 +614,20 @@ def api_login():
             "message": "Enter your Instagram session ID."
         }), 400
 
-    # Stop any existing worker before changing sessions.
     stop_event.set()
 
     with worker_lock:
         if worker_thread and worker_thread.is_alive():
             return jsonify({
                 "ok": False,
-                "message": "Automation is still stopping. Try again shortly."
+                "message": (
+                    "Automation is still stopping. "
+                    "Try again shortly."
+                )
             }), 409
 
     try:
+
         new_client = Client()
         new_client.login_by_sessionid(session_id)
 
@@ -593,7 +655,9 @@ def api_login():
         with state_lock:
             state["account"] = "Not connected"
 
-        add_log("Login failed: " + safe_error(error))
+        add_log(
+            "Login failed: " + safe_error(error)
+        )
 
         return jsonify({
             "ok": False,
@@ -601,12 +665,13 @@ def api_login():
         }), 400
 
 
-# --------------------------------------------------
+# ==================================================
 # LOGOUT
-# --------------------------------------------------
+# ==================================================
 
 @app.route("/api/logout", methods=["POST"])
 def api_logout():
+
     global client
 
     stop_event.set()
@@ -625,15 +690,17 @@ def api_logout():
     })
 
 
-# --------------------------------------------------
+# ==================================================
 # SAVE CONFIG
-# --------------------------------------------------
+# ==================================================
 
 @app.route("/api/config", methods=["POST"])
 def api_config():
+
     data = request.get_json(silent=True) or {}
 
     try:
+
         update_config(data)
 
         return jsonify({
@@ -649,14 +716,18 @@ def api_config():
         }), 400
 
 
-# --------------------------------------------------
+# ==================================================
 # UPLOAD / READ MESSAGES
-# --------------------------------------------------
+# ==================================================
 
 @app.route("/api/messages", methods=["GET", "POST"])
 def api_messages():
 
     global messages
+
+    # ----------------------------------------------
+    # GET MESSAGES
+    # ----------------------------------------------
 
     if request.method == "GET":
 
@@ -669,14 +740,11 @@ def api_messages():
             "messages": current_messages
         })
 
-    with state_lock:
-        is_running = state["running"]
-
-    if is_running:
-        return jsonify({
-            "ok": False,
-            "message": "Stop automation before uploading messages."
-        }), 400
+    # ----------------------------------------------
+    # UPLOAD MESSAGES
+    # ----------------------------------------------
+    # Uploads are allowed while automation is running.
+    # The worker detects the new list automatically.
 
     uploaded_file = request.files.get("file")
 
@@ -686,13 +754,16 @@ def api_messages():
             "message": "Choose a messages.txt file."
         }), 400
 
-    if not uploaded_file.filename.lower().endswith(".txt"):
+    filename = uploaded_file.filename or ""
+
+    if not filename.lower().endswith(".txt"):
         return jsonify({
             "ok": False,
             "message": "Only .txt files are supported."
         }), 400
 
     try:
+
         content = uploaded_file.read().decode("utf-8-sig")
 
         new_messages = parse_messages(content)
@@ -713,7 +784,8 @@ def api_messages():
             state["message_index"] = 0
 
         add_log(
-            f"Messages uploaded: {len(new_messages)}"
+            f"Messages uploaded successfully: "
+            f"{len(new_messages)} messages."
         )
 
         return jsonify({
@@ -731,20 +803,21 @@ def api_messages():
         }), 400
 
 
-# --------------------------------------------------
+# ==================================================
 # START BOTH FEATURES
-# --------------------------------------------------
+# ==================================================
 
 @app.route("/api/start", methods=["POST"])
 def api_start():
+
     global worker_thread
 
     data = request.get_json(silent=True) or {}
 
-    # Save new settings if supplied.
     if data:
         try:
             update_config(data)
+
         except Exception as error:
             return jsonify({
                 "ok": False,
@@ -758,9 +831,8 @@ def api_start():
         }), 400
 
     with state_lock:
-        thread_id = state["thread_id"]
 
-        if not thread_id:
+        if not state["thread_id"]:
             return jsonify({
                 "ok": False,
                 "message": "Enter the group Thread ID."
@@ -771,6 +843,8 @@ def api_start():
                 "ok": False,
                 "message": "Enter the group name."
             }), 400
+
+        message_count = len(messages)
 
     with worker_lock:
 
@@ -787,27 +861,25 @@ def api_start():
             state["message_sender_paused"] = False
             state["message_index"] = 0
 
+        if message_count:
+            start_message = (
+                "Name Changer and Message Sender started."
+            )
+        else:
+            start_message = (
+                "Name Changer started. "
+                "Message Sender is waiting for messages.txt."
+            )
+
+        add_log(start_message)
+
         worker_thread = threading.Thread(
             target=worker,
-            daemon=True
+            daemon=True,
+            name="GroupLockerWorker"
         )
 
         worker_thread.start()
-
-    with state_lock:
-        message_count = len(messages)
-
-    if message_count:
-        start_message = (
-            "Name Changer and Message Sender started."
-        )
-    else:
-        start_message = (
-            "Name Changer started. "
-            "Message Sender is waiting for messages.txt."
-        )
-
-    add_log(start_message)
 
     return jsonify({
         "ok": True,
@@ -815,9 +887,9 @@ def api_start():
     })
 
 
-# --------------------------------------------------
+# ==================================================
 # STOP BOTH FEATURES
-# --------------------------------------------------
+# ==================================================
 
 @app.route("/api/stop", methods=["POST"])
 def api_stop():
@@ -832,9 +904,9 @@ def api_stop():
     })
 
 
-# --------------------------------------------------
+# ==================================================
 # LIVE STATE
-# --------------------------------------------------
+# ==================================================
 
 @app.route("/api/state", methods=["GET"])
 def api_state():
@@ -850,9 +922,9 @@ def api_state():
     return jsonify(result)
 
 
-# --------------------------------------------------
-# PAGES AND HEALTH CHECK
-# --------------------------------------------------
+# ==================================================
+# PAGES
+# ==================================================
 
 @app.route("/")
 def index():
@@ -867,9 +939,9 @@ def health():
     })
 
 
-# --------------------------------------------------
+# ==================================================
 # ERROR HANDLERS
-# --------------------------------------------------
+# ==================================================
 
 @app.errorhandler(413)
 def file_too_large(error):
@@ -889,6 +961,7 @@ def not_found(error):
 
 @app.errorhandler(500)
 def internal_error(error):
+
     logger.exception("Internal server error")
 
     return jsonify({
@@ -897,20 +970,20 @@ def internal_error(error):
     }), 500
 
 
-# --------------------------------------------------
+# ==================================================
 # INITIAL LOAD
-# --------------------------------------------------
+# ==================================================
 
 load_config()
 load_messages()
 
 
-# --------------------------------------------------
+# ==================================================
 # LOCAL DEVELOPMENT
-# Render uses Gunicorn instead.
-# --------------------------------------------------
+# ==================================================
 
 if __name__ == "__main__":
+
     app.run(
         host="0.0.0.0",
         port=int(os.environ.get("PORT", 5000)),
