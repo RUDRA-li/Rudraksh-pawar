@@ -1,13 +1,13 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#080b18">
 
-    <title>Group Locker</title>
+    <title>Group Locker | Dashboard</title>
 
-    <link rel="stylesheet" href="/static/style.css?v=4">
+    <link rel="stylesheet" href="/static/style.css?v=6">
 </head>
 
 <body>
@@ -20,12 +20,12 @@
 
         <div>
             <h1>Group Locker</h1>
-            <p>Instagram Group Automation Dashboard</p>
+            <p>Instagram Group Management Dashboard</p>
         </div>
     </header>
 
 
-    <!-- INSTAGRAM ACCOUNT -->
+    <!-- INSTAGRAM CONNECTION -->
     <section class="panel">
 
         <div class="section-heading">
@@ -51,28 +51,27 @@
         <div class="actions">
 
             <button
+                type="button"
                 class="btn primary"
                 id="login"
-                type="button"
             >
                 Connect Account
             </button>
 
             <button
+                type="button"
                 class="btn secondary"
                 id="logout"
-                type="button"
             >
                 Disconnect
             </button>
 
         </div>
 
-        <p class="feedback" id="loginmsg">
-        </p>
+        <p class="feedback" id="loginmsg" aria-live="polite"></p>
 
         <p class="account-info">
-            Account:
+            Connected account:
             <strong id="account">Not connected</strong>
         </p>
 
@@ -85,7 +84,7 @@
         <div class="section-heading">
             <div>
                 <h2>Group Name Changer</h2>
-                <p>Maintain your selected locked group name</p>
+                <p>Maintain your selected group name</p>
             </div>
         </div>
 
@@ -94,8 +93,9 @@
         <input
             type="text"
             id="thread"
-            placeholder="Enter Instagram group thread ID"
+            placeholder="Enter group thread ID"
             inputmode="numeric"
+            autocomplete="off"
         >
 
         <label for="name">Locked Group Name</label>
@@ -103,7 +103,7 @@
         <input
             type="text"
             id="name"
-            placeholder="Enter the group name to maintain"
+            placeholder="Enter the group name"
             maxlength="80"
         >
 
@@ -124,12 +124,12 @@
         <input
             type="text"
             id="current"
-            placeholder="Current group name"
-            disabled
+            placeholder="Current Instagram group name"
+            readonly
         >
 
         <p class="hint">
-            The selected name is maintained while automation is running.
+            The application checks the group name at your selected interval.
         </p>
 
     </section>
@@ -139,22 +139,20 @@
     <section class="panel">
 
         <div class="section-heading">
-
             <div>
                 <h2>Message Sender</h2>
-                <p>Upload messages and cycle through them in order</p>
+                <p>Upload and manage your message list</p>
             </div>
 
             <span class="count" id="messageCount">
                 0 messages
             </span>
-
         </div>
 
 
-        <!-- FILE UPLOAD -->
+        <!-- TXT FILE UPLOAD -->
         <label for="messagesFile">
-            Upload messages.txt
+            Choose messages.txt
         </label>
 
         <div class="file-row">
@@ -166,28 +164,30 @@
             >
 
             <button
+                type="button"
                 class="btn secondary"
                 id="uploadMessages"
-                type="button"
             >
                 Upload
             </button>
 
         </div>
 
-        <p class="feedback" id="messageFileStatus">
+        <p
+            class="feedback"
+            id="messageFileStatus"
+            aria-live="polite"
+        >
             No messages uploaded yet.
         </p>
 
 
         <!-- MESSAGE PREVIEW -->
-        <label for="messagePreview">
-            Message Preview
-        </label>
+        <label for="messagePreview">Message Preview</label>
 
         <textarea
             id="messagePreview"
-            rows="7"
+            rows="8"
             placeholder="Your uploaded messages will appear here..."
             readonly
         ></textarea>
@@ -207,8 +207,8 @@
         >
 
         <p class="hint">
-            Each non-empty line in your TXT file is one message.
-            Messages cycle from the beginning after the last line.
+            Each non-empty line in your TXT file represents one message.
+            The list repeats from the beginning after the last message.
         </p>
 
     </section>
@@ -220,25 +220,25 @@
         <div class="section-heading">
             <div>
                 <h2>Automation Controls</h2>
-                <p>Control both features together</p>
+                <p>Manage your configured tasks</p>
             </div>
         </div>
 
         <div class="actions main-actions">
 
             <button
+                type="button"
                 class="btn start-btn"
                 id="start"
-                type="button"
                 disabled
             >
                 START
             </button>
 
             <button
+                type="button"
                 class="btn stop-btn"
                 id="stop"
-                type="button"
                 disabled
             >
                 STOP
@@ -247,9 +247,8 @@
         </div>
 
         <p class="hint">
-            START runs the group-name maintenance and message schedule.
-            STOP requests both features to stop.
-            Use only in groups where participants have agreed to automation.
+            START activates the configured tasks. STOP requests them to stop.
+            Use messaging automation only with the group's agreement.
         </p>
 
     </section>
@@ -261,16 +260,19 @@
         <div class="section-heading">
             <div>
                 <h2>Live Logs</h2>
-                <p>Recent dashboard activity</p>
+                <p>Dashboard activity and server responses</p>
             </div>
         </div>
 
-        <div class="logs" id="logs">
-
+        <div
+            class="logs"
+            id="logs"
+            aria-live="polite"
+            aria-relevant="additions text"
+        >
             <div class="log-empty">
                 Waiting for activity...
             </div>
-
         </div>
 
     </section>
@@ -278,14 +280,14 @@
 
     <!-- FOOTER -->
     <footer>
-        <p>Group Locker · Instagram Automation Dashboard</p>
+        <p>Group Locker · Dashboard</p>
     </footer>
 
 </main>
 
 
-<!-- JAVASCRIPT -->
-<script src="/static/app.js?v=4"></script>
+<!-- APP JAVASCRIPT -->
+<script src="/static/app.js?v=7"></script>
 
 </body>
 </html>
