@@ -1,6 +1,5 @@
-
 /*
- * GROUP LOCKER - Frontend JavaScript
+ * GROUP LOCKER - Fixed Frontend JavaScript
  * Location: static/app.js
  */
 
@@ -102,9 +101,7 @@
   async function api(url, method = "GET", body) {
     const options = {
       method,
-      headers: {
-        Accept: "application/json"
-      },
+      headers: { Accept: "application/json" },
       cache: "no-store"
     };
 
@@ -122,7 +119,7 @@
       data = raw ? JSON.parse(raw) : {};
     } catch {
       throw new Error(
-        `Invalid server response (${response.status}): ${raw.slice(0, 150)}`
+        `Invalid server response (${response.status}): ${raw.slice(0, 200)}`
       );
     }
 
@@ -137,29 +134,29 @@
     if (!button) return;
 
     if (busy) {
-      button.dataset.oldText = button.textContent;
+      if (!button.dataset.oldText) {
+        button.dataset.oldText = button.textContent;
+      }
       button.disabled = true;
       button.textContent = text;
     } else {
       button.disabled = false;
-
       if (button.dataset.oldText) {
         button.textContent = button.dataset.oldText;
+        delete button.dataset.oldText;
       }
     }
   }
+
+  // USER CONFIGURATION
 
   function getConfig() {
     const thread_id = (threadInput()?.value || "").trim();
     const locked_name = (nameInput()?.value || "").trim();
 
     const raw = Number.parseInt(
-      intervalInput()?.value || "5", 10
+      intervalInput()?.value || "15", 10
     );
-
-    const interval = Number.isFinite(raw)
-      ? Math.max(5, Math.min(300, raw))
-      : 5;
 
     if (!thread_id) {
       throw new Error("Please enter Group Thread ID.");
@@ -173,10 +170,14 @@
       throw new Error("Please enter Locked Group Name.");
     }
 
+    if (!Number.isFinite(raw) || raw < 1 || raw > 300) {
+      throw new Error("Interval must be between 1 and 300 seconds.");
+    }
+
     return {
       thread_id,
       locked_name,
-      interval
+      interval: raw
     };
   }
 
@@ -185,6 +186,7 @@
 
     await api(API.config, "POST", config);
 
+    message("Configuration saved successfully.");
     return config;
   }
 
@@ -195,16 +197,19 @@
     const sessionid = (sessionInput()?.value || "").trim();
 
     if (!sessionid) {
-      return message("Please enter your Instagram session ID.", true);
+      message("Please enter your Instagram session ID.", true);
+      return;
     }
 
     setBusy(button, true, "CONNECTING...");
 
     try {
       const result = await api(API.login, "POST", {
-        sessionid: sessionid
+        sessionid
       });
 
+      // The server retains the authenticated client.
+      // The browser input is cleared to protect the session secret.
       if (sessionInput()) {
         sessionInput().value = "";
       }
@@ -223,7 +228,7 @@
     }
   }
 
-  // INSTAGRAM LOGOUT
+  // LOGOUT
 
   async function logout() {
     const button = logoutButton();
@@ -232,19 +237,17 @@
 
     try {
       await api(API.logout, "POST", {});
-
       message("Instagram disconnected.");
-
       await refreshState();
 
     } catch (error) {
-      message(error.message, true);
+      message("Logout failed: " + error.message, true);
     } finally {
       setBusy(button, false);
     }
   }
 
-  // START GROUP LOCKER
+  // START LOCKER
 
   async function startLocker() {
     const button = startButton();
@@ -252,26 +255,23 @@
     setBusy(button, true, "STARTING...");
 
     try {
-      // First save group configuration
-      await saveConfig();
+      const config = await saveConfig();
 
-      // IMPORTANT: POST request, not GET
-      const result = await api(API.start, "POST", {});
+      const result = await api(API.start, "POST", config);
 
-      message(result.message || "Group Locker started successfully.");
+      message(result.message || "Group Locker started.");
 
       await refreshState();
 
     } catch (error) {
       message("Start error: " + error.message, true);
-
       await refreshState().catch(() => {});
     } finally {
       setBusy(button, false);
     }
   }
 
-  // STOP GROUP LOCKER
+  // STOP LOCKER
 
   async function stopLocker() {
     const button = stopButton();
@@ -279,9 +279,9 @@
     setBusy(button, true, "STOPPING...");
 
     try {
-      await api(API.stop, "POST", {});
+      const result = await api(API.stop, "POST", {});
 
-      message("Group Locker stopped.");
+      message(result.message || "Group Locker stopped.");
 
       await refreshState();
 
@@ -334,6 +334,8 @@
 
   // DASHBOARD STATUS
 
+  let firstStateLoaded = false;
+
   async function refreshState() {
     const state = await api(API.state);
 
@@ -380,28 +382,32 @@
     const start = startButton();
     const stop = stopButton();
 
-    if (start) {
+    if (start && !start.dataset.oldText) {
       start.disabled = !connected || running;
     }
 
-    if (stop) {
+    if (stop && !stop.dataset.oldText) {
       stop.disabled = !running;
     }
 
-    if (threadInput() && state.thread_id != null) {
-      threadInput().value = state.thread_id;
-    }
+    // IMPORTANT:
+    // Only load saved configuration on the first state request.
+    // Never overwrite fields during automatic refresh.
 
-    if (nameInput() && state.locked_name != null) {
-      nameInput().value = state.locked_name;
-    }
+    if (!firstStateLoaded) {
+      if (threadInput() && state.thread_id != null) {
+        threadInput().value = state.thread_id;
+      }
 
-    if (
-      intervalInput() &&
-      state.interval != null &&
-      document.activeElement !== intervalInput()
-    ) {
-      intervalInput().value = state.interval;
+      if (nameInput() && state.locked_name != null) {
+        nameInput().value = state.locked_name;
+      }
+
+      if (intervalInput() && state.interval != null) {
+        intervalInput().value = state.interval;
+      }
+
+      firstStateLoaded = true;
     }
 
     renderLogs(state.logs || []);
@@ -409,7 +415,7 @@
     return state;
   }
 
-  // BUTTON EVENT HANDLERS
+  // BUTTON EVENTS
 
   document.addEventListener("click", event => {
     const button = event.target.closest(
@@ -420,17 +426,11 @@
 
     const label = normalize(button.textContent || button.value);
 
-    if (
-      button === loginButton() ||
-      label === "login"
-    ) {
+    if (button === loginButton() || label === "login") {
       event.preventDefault();
       login();
 
-    } else if (
-      button === logoutButton() ||
-      label === "logout"
-    ) {
+    } else if (button === logoutButton() || label === "logout") {
       event.preventDefault();
       logout();
 
@@ -441,25 +441,17 @@
       event.preventDefault();
       startLocker();
 
-    } else if (
-      button === stopButton() ||
-      label === "stop"
-    ) {
+    } else if (button === stopButton() || label === "stop") {
       event.preventDefault();
       stopLocker();
 
     } else if (label.includes("save config")) {
       event.preventDefault();
-
-      saveConfig()
-        .then(() => message("Configuration saved."))
-        .catch(error => message(error.message, true));
+      saveConfig().catch(error => message(error.message, true));
     }
   });
 
-  // INITIALIZE DASHBOARD
-
-  let refreshTimer = null;
+  // INITIALIZATION
 
   async function initialize() {
     try {
@@ -468,13 +460,13 @@
       message("Dashboard error: " + error.message, true);
     }
 
-    if (!refreshTimer) {
-      refreshTimer = window.setInterval(() => {
-        if (!document.hidden) {
-          refreshState().catch(() => {});
-        }
-      }, 3000);
-    }
+    window.setInterval(() => {
+      if (!document.hidden) {
+        refreshState().catch(error => {
+          console.error("State refresh error:", error);
+        });
+      }
+    }, 3000);
   }
 
   if (document.readyState === "loading") {
