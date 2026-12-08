@@ -1,188 +1,291 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
     <title>Group Locker</title>
-    <link rel="stylesheet" href="/static/style.css?v=3">
+
+    <link rel="stylesheet" href="/static/style.css?v=4">
 </head>
+
 <body>
 
-    <main class="shell">
+<main class="shell">
 
-        <header class="brand">
-            <div class="brand-icon">GL</div>
+    <!-- HEADER -->
+    <header class="brand">
+        <div class="brand-icon">GL</div>
+
+        <div>
+            <h1>Group Locker</h1>
+            <p>Instagram Group Automation Dashboard</p>
+        </div>
+    </header>
+
+
+    <!-- INSTAGRAM ACCOUNT -->
+    <section class="panel">
+
+        <div class="section-heading">
             <div>
-                <h1>Group Locker</h1>
-                <p>Instagram Group Automation Dashboard</p>
-            </div>
-        </header>
-
-        <!-- Instagram Login -->
-        <section class="panel">
-            <div class="section-heading">
-                <div>
-                    <h2>Instagram Account</h2>
-                    <p>Connect your Instagram session</p>
-                </div>
-                <span class="status" id="status">Disconnected</span>
+                <h2>Instagram Account</h2>
+                <p>Connect your Instagram session</p>
             </div>
 
-            <label for="session">Session ID</label>
-            <input
-                type="password"
-                id="session"
-                placeholder="Paste your Instagram session ID"
-                autocomplete="off"
-            >
+            <span class="status" id="status">
+                Disconnected
+            </span>
+        </div>
 
-            <div class="actions">
-                <button class="btn primary" id="login">Connect Account</button>
-                <button class="btn secondary" id="logout">Disconnect</button>
+        <label for="session">Instagram Session ID</label>
+
+        <input
+            type="password"
+            id="session"
+            placeholder="Paste your Instagram session ID"
+            autocomplete="off"
+        >
+
+        <div class="actions">
+
+            <button
+                class="btn primary"
+                id="login"
+                type="button"
+            >
+                Connect Account
+            </button>
+
+            <button
+                class="btn secondary"
+                id="logout"
+                type="button"
+            >
+                Disconnect
+            </button>
+
+        </div>
+
+        <p class="feedback" id="loginmsg">
+        </p>
+
+        <p class="account-info">
+            Account:
+            <strong id="account">Not connected</strong>
+        </p>
+
+    </section>
+
+
+    <!-- GROUP NAME CHANGER -->
+    <section class="panel">
+
+        <div class="section-heading">
+            <div>
+                <h2>Group Name Changer</h2>
+                <p>Maintain your selected locked group name</p>
+            </div>
+        </div>
+
+        <label for="thread">Group Thread ID</label>
+
+        <input
+            type="text"
+            id="thread"
+            placeholder="Enter Instagram group thread ID"
+            inputmode="numeric"
+        >
+
+        <label for="name">Locked Group Name</label>
+
+        <input
+            type="text"
+            id="name"
+            placeholder="Enter the group name to maintain"
+            maxlength="80"
+        >
+
+        <label for="interval">
+            Name Changer Interval (seconds)
+        </label>
+
+        <input
+            type="number"
+            id="interval"
+            min="5"
+            max="300"
+            value="15"
+        >
+
+        <label for="current">Current Group Name</label>
+
+        <input
+            type="text"
+            id="current"
+            placeholder="Current group name"
+            disabled
+        >
+
+        <p class="hint">
+            The selected name is maintained while automation is running.
+        </p>
+
+    </section>
+
+
+    <!-- MESSAGE SENDER -->
+    <section class="panel">
+
+        <div class="section-heading">
+
+            <div>
+                <h2>Message Sender</h2>
+                <p>Upload messages and cycle through them in order</p>
             </div>
 
-            <p class="feedback" id="loginmsg"></p>
-            <p class="account-info">Account: <strong id="account">Not connected</strong></p>
-        </section>
+            <span class="count" id="messageCount">
+                0 messages
+            </span>
 
-        <!-- Group Settings -->
-        <section class="panel">
-            <div class="section-heading">
-                <div>
-                    <h2>Group Name Changer</h2>
-                    <p>Keep your selected group name updated</p>
-                </div>
+        </div>
+
+
+        <!-- FILE UPLOAD -->
+        <label for="messagesFile">
+            Upload messages.txt
+        </label>
+
+        <div class="file-row">
+
+            <input
+                type="file"
+                id="messagesFile"
+                accept=".txt,text/plain"
+            >
+
+            <button
+                class="btn secondary"
+                id="uploadMessages"
+                type="button"
+            >
+                Upload
+            </button>
+
+        </div>
+
+        <p class="feedback" id="messageFileStatus">
+            No messages uploaded yet.
+        </p>
+
+
+        <!-- MESSAGE PREVIEW -->
+        <label for="messagePreview">
+            Message Preview
+        </label>
+
+        <textarea
+            id="messagePreview"
+            rows="7"
+            placeholder="Your uploaded messages will appear here..."
+            readonly
+        ></textarea>
+
+
+        <!-- MESSAGE INTERVAL -->
+        <label for="messageInterval">
+            Message Interval (seconds)
+        </label>
+
+        <input
+            type="number"
+            id="messageInterval"
+            min="10"
+            max="60"
+            value="30"
+        >
+
+        <p class="hint">
+            Each non-empty line in your TXT file is one message.
+            Messages cycle from the beginning after the last line.
+        </p>
+
+    </section>
+
+
+    <!-- AUTOMATION CONTROLS -->
+    <section class="panel control-panel">
+
+        <div class="section-heading">
+            <div>
+                <h2>Automation Controls</h2>
+                <p>Control both features together</p>
             </div>
+        </div>
 
-            <label for="thread">Group Thread ID</label>
-            <input
-                type="text"
-                id="thread"
-                placeholder="Enter Instagram group thread ID"
-            >
+        <div class="actions main-actions">
 
-            <label for="name">Locked Group Name</label>
-            <input
-                type="text"
-                id="name"
-                placeholder="Enter the group name"
-                maxlength="100"
-            >
-
-            <label for="interval">Name Changer Interval (seconds)</label>
-            <input
-                type="number"
-                id="interval"
-                min="5"
-                max="300"
-                value="30"
-            >
-
-            <label for="current">Current Group Name</label>
-            <input
-                type="text"
-                id="current"
-                placeholder="Current group name"
+            <button
+                class="btn start-btn"
+                id="start"
+                type="button"
                 disabled
             >
-        </section>
+                START
+            </button>
 
-        <!-- Message Sender -->
-        <section class="panel">
-            <div class="section-heading">
-                <div>
-                    <h2>Message Sender</h2>
-                    <p>Upload messages and cycle through them in order</p>
-                </div>
-                <span class="count" id="messageCount">0 messages</span>
-            </div>
-
-            <label for="messagesFile">Upload messages.txt</label>
-
-            <div class="file-row">
-                <input
-                    type="file"
-                    id="messagesFile"
-                    accept=".txt,text/plain"
-                >
-                <button class="btn secondary" id="uploadMessages">
-                    Upload
-                </button>
-            </div>
-
-            <p class="feedback" id="messageFileStatus">
-                No messages uploaded yet.
-            </p>
-
-            <label for="messagePreview">Message Preview</label>
-            <textarea
-                id="messagePreview"
-                rows="6"
-                placeholder="Your uploaded messages will appear here..."
-                readonly
-            ></textarea>
-
-            <label for="messageInterval">Message Interval (seconds)</label>
-            <input
-                type="number"
-                id="messageInterval"
-                min="10"
-                max="60"
-                value="30"
+            <button
+                class="btn stop-btn"
+                id="stop"
+                type="button"
+                disabled
             >
+                STOP
+            </button>
 
-            <p class="hint">
-                Each non-empty line in your TXT file is treated as one message.
-                Messages repeat from the beginning after the last line.
-            </p>
-        </section>
+        </div>
 
-        <!-- Automation Controls -->
-        <section class="panel control-panel">
-            <div class="section-heading">
-                <div>
-                    <h2>Automation Controls</h2>
-                    <p>Control both features together</p>
-                </div>
+        <p class="hint">
+            START runs the group-name maintenance and message schedule.
+            STOP requests both features to stop.
+            Use only in groups where participants have agreed to automation.
+        </p>
+
+    </section>
+
+
+    <!-- LIVE LOGS -->
+    <section class="panel">
+
+        <div class="section-heading">
+            <div>
+                <h2>Live Logs</h2>
+                <p>Recent dashboard activity</p>
+            </div>
+        </div>
+
+        <div class="logs" id="logs">
+
+            <div class="log-empty">
+                Waiting for activity...
             </div>
 
-            <div class="actions main-actions">
-                <button class="btn start-btn" id="start">
-                    START
-                </button>
+        </div>
 
-                <button class="btn stop-btn" id="stop">
-                    STOP
-                </button>
-            </div>
+    </section>
 
-            <p class="hint">
-                Start only for groups you manage and where participants have
-                agreed to automated messages. Stop if Instagram displays a
-                security challenge, restriction, or rate-limit warning.
-            </p>
-        </section>
 
-        <!-- Live Logs -->
-        <section class="panel">
-            <div class="section-heading">
-                <div>
-                    <h2>Live Logs</h2>
-                    <p>Recent activity from your dashboard</p>
-                </div>
-            </div>
+    <!-- FOOTER -->
+    <footer>
+        <p>Group Locker · Instagram Automation Dashboard</p>
+    </footer>
 
-            <div class="logs" id="logs">
-                <div class="log-empty">Waiting for activity...</div>
-            </div>
-        </section>
+</main>
 
-        <footer>
-            <p>Group Locker · Instagram Automation Dashboard</p>
-        </footer>
 
-    </main>
+<!-- JAVASCRIPT -->
+<script src="/static/app.js?v=4"></script>
 
-    <script src="/static/app.js?v=3"></script>
 </body>
 </html>
