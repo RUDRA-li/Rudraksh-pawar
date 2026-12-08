@@ -1,14 +1,19 @@
 
 "use strict";
 
+// ==================================================
+// GROUP LOCKER - DASHBOARD JAVASCRIPT
+// ==================================================
+
 const $ = (id) => document.getElementById(id);
 
 let refreshTimer = null;
 let requestInProgress = false;
 
-// --------------------------------------
+
+// ==================================================
 // API HELPER
-// --------------------------------------
+// ==================================================
 
 async function api(url, options = {}) {
     const response = await fetch(url, {
@@ -16,7 +21,8 @@ async function api(url, options = {}) {
         ...options
     });
 
-    const contentType = response.headers.get("content-type") || "";
+    const contentType =
+        response.headers.get("content-type") || "";
 
     if (!contentType.includes("application/json")) {
         throw new Error(
@@ -32,16 +38,19 @@ async function api(url, options = {}) {
         data.success === false
     ) {
         throw new Error(
-            data.error || data.message || `Request failed (${response.status}).`
+            data.error ||
+            data.message ||
+            `Request failed (${response.status}).`
         );
     }
 
     return data;
 }
 
-// --------------------------------------
+
+// ==================================================
 // CONFIGURATION
-// --------------------------------------
+// ==================================================
 
 function readConfig() {
     return {
@@ -52,13 +61,21 @@ function readConfig() {
     };
 }
 
+
 function validateConfig(config) {
-    if (!config.thread_id || !/^\d+$/.test(config.thread_id)) {
-        throw new Error("Enter a valid numeric Group Thread ID.");
+    if (
+        !config.thread_id ||
+        !/^\d+$/.test(config.thread_id)
+    ) {
+        throw new Error(
+            "Enter a valid numeric Group Thread ID."
+        );
     }
 
     if (!config.locked_name) {
-        throw new Error("Enter your locked group name.");
+        throw new Error(
+            "Enter your locked group name."
+        );
     }
 
     if (
@@ -66,7 +83,9 @@ function validateConfig(config) {
         config.interval < 5 ||
         config.interval > 300
     ) {
-        throw new Error("Name interval must be between 5 and 300 seconds.");
+        throw new Error(
+            "Name interval must be between 5 and 300 seconds."
+        );
     }
 
     if (
@@ -74,12 +93,16 @@ function validateConfig(config) {
         config.message_interval < 10 ||
         config.message_interval > 60
     ) {
-        throw new Error("Message interval must be between 10 and 60 seconds.");
+        throw new Error(
+            "Message interval must be between 10 and 60 seconds."
+        );
     }
 }
 
+
 async function saveConfig() {
     const config = readConfig();
+
     validateConfig(config);
 
     await api("/api/config", {
@@ -93,9 +116,10 @@ async function saveConfig() {
     return config;
 }
 
-// --------------------------------------
+
+// ==================================================
 // INSTAGRAM LOGIN
-// --------------------------------------
+// ==================================================
 
 async function login() {
     const sessionInput = $("session");
@@ -104,12 +128,16 @@ async function login() {
     const sessionid = sessionInput.value.trim();
 
     if (!sessionid) {
-        $("loginmsg").textContent = "Enter your Instagram Session ID.";
+        $("loginmsg").textContent =
+            "Enter your Instagram Session ID.";
+
         return;
     }
 
     loginButton.disabled = true;
-    $("loginmsg").textContent = "Connecting to Instagram...";
+
+    $("loginmsg").textContent =
+        "Connecting to Instagram...";
 
     try {
         const data = await api("/api/login", {
@@ -117,33 +145,44 @@ async function login() {
             headers: {
                 "Content-Type": "application/json"
             },
-            body: JSON.stringify({ sessionid })
+            body: JSON.stringify({
+                sessionid: sessionid
+            })
         });
 
         sessionInput.value = "";
 
         $("loginmsg").textContent =
-            data.message || "Instagram connected successfully.";
+            data.message ||
+            "Instagram connected successfully.";
 
         await refreshState();
 
     } catch (error) {
-        $("loginmsg").textContent = "Login failed: " + error.message;
+        $("loginmsg").textContent =
+            "Login failed: " + error.message;
+
     } finally {
         loginButton.disabled = false;
     }
 }
 
-// --------------------------------------
+
+// ==================================================
 // INSTAGRAM LOGOUT
-// --------------------------------------
+// ==================================================
 
 async function logout() {
-    if (!confirm("Are you sure you want to disconnect Instagram?")) {
+    if (
+        !confirm(
+            "Are you sure you want to disconnect Instagram?"
+        )
+    ) {
         return;
     }
 
     const button = $("logout");
+
     button.disabled = true;
 
     try {
@@ -157,44 +196,53 @@ async function logout() {
         await refreshState();
 
     } catch (error) {
-        $("loginmsg").textContent = error.message;
+        $("loginmsg").textContent =
+            "Logout failed: " + error.message;
+
     } finally {
         button.disabled = false;
     }
 }
 
-// --------------------------------------
+
+// ==================================================
 // MESSAGE DISPLAY
-// --------------------------------------
+// ==================================================
 
 function renderMessages(list) {
     const preview = $("messagePreview");
 
-    const messages = Array.isArray(list)
-        ? list.filter(item => typeof item === "string")
+    const messageList = Array.isArray(list)
+        ? list.filter(
+            item => typeof item === "string"
+        )
         : [];
 
-    preview.value = messages.join("\n");
+    preview.value = messageList.join("\n");
 
     $("messageCount").textContent =
-        `${messages.length} message${messages.length === 1 ? "" : "s"}`;
+        `${messageList.length} message` +
+        (messageList.length === 1 ? "" : "s");
 }
 
-// --------------------------------------
+
+// ==================================================
 // LOAD SAVED MESSAGES
-// --------------------------------------
+// ==================================================
 
 async function loadMessages() {
     try {
         const data = await api("/api/messages");
 
-        const messages = Array.isArray(data.messages)
+        const messageList = Array.isArray(data.messages)
             ? data.messages
             : [];
 
-        renderMessages(messages);
+        renderMessages(messageList);
 
-        const count = Number(data.count ?? messages.length);
+        const count = Number(
+            data.count ?? messageList.length
+        );
 
         if (count > 0) {
             $("messageFileStatus").textContent =
@@ -208,55 +256,71 @@ async function loadMessages() {
         $("messageFileStatus").textContent =
             "Could not load messages: " + error.message;
 
-        console.error("Load messages error:", error);
+        console.error(
+            "Load messages error:",
+            error
+        );
     }
 }
 
-// --------------------------------------
+
+// ==================================================
 // UPLOAD MESSAGES.TXT
-// --------------------------------------
+// ==================================================
 
 async function uploadMessages() {
-    if (requestInProgress) return;
+    if (requestInProgress) {
+        return;
+    }
 
     const fileInput = $("messagesFile");
     const uploadButton = $("uploadMessages");
+
     const file = fileInput.files[0];
 
     if (!file) {
         $("messageFileStatus").textContent =
             "Please choose your messages.txt file.";
+
         return;
     }
 
     if (!file.name.toLowerCase().endsWith(".txt")) {
         $("messageFileStatus").textContent =
             "Only TXT files are supported.";
+
         return;
     }
 
     if (file.size === 0) {
         $("messageFileStatus").textContent =
             "The selected file is empty.";
+
         return;
     }
 
     if (file.size > 48 * 1024) {
         $("messageFileStatus").textContent =
             "File must be smaller than 48 KB.";
+
         return;
     }
 
     requestInProgress = true;
     uploadButton.disabled = true;
 
-    $("messageFileStatus").textContent = "Uploading messages...";
+    $("messageFileStatus").textContent =
+        "Uploading messages...";
 
     try {
         const formData = new FormData();
 
-        // This field name must match request.files.get("file") in app.py.
-        formData.append("file", file, file.name);
+        // Must match request.files.get("file") in app.py.
+        formData.append(
+            "file",
+            file,
+            file.name
+        );
 
         const data = await api("/api/messages", {
             method: "POST",
@@ -271,15 +335,23 @@ async function uploadMessages() {
 
         const count = Number(
             data.count ??
-            (Array.isArray(data.messages) ? data.messages.length : 0)
+            (
+                Array.isArray(data.messages)
+                    ? data.messages.length
+                    : 0
+            )
         );
 
         $("messageFileStatus").textContent =
-            data.message || `Successfully uploaded ${count} messages.`;
+            data.message ||
+            `Successfully uploaded ${count} messages.`;
 
         fileInput.value = "";
 
-        console.log("Messages uploaded:", count);
+        console.log(
+            "Messages uploaded:",
+            count
+        );
 
         await refreshState();
 
@@ -287,7 +359,10 @@ async function uploadMessages() {
         $("messageFileStatus").textContent =
             "Upload failed: " + error.message;
 
-        console.error("Upload error:", error);
+        console.error(
+            "Upload error:",
+            error
+        );
 
     } finally {
         uploadButton.disabled = false;
@@ -295,21 +370,28 @@ async function uploadMessages() {
     }
 }
 
-// --------------------------------------
+
+// ==================================================
 // START AUTOMATION
-// --------------------------------------
+// ==================================================
 
 async function start() {
     const button = $("start");
 
-    if (button.disabled) return;
+    if (button.disabled) {
+        return;
+    }
 
     button.disabled = true;
-    $("loginmsg").textContent = "Starting automation...";
+
+    $("loginmsg").textContent =
+        "Starting automation...";
 
     try {
+        // Save dashboard settings first.
         const config = await saveConfig();
 
+        // Start both tasks using one API request.
         const data = await api("/api/start", {
             method: "POST",
             headers: {
@@ -319,7 +401,8 @@ async function start() {
         });
 
         $("loginmsg").textContent =
-            data.message || "Automation start requested.";
+            data.message ||
+            "Automation start requested.";
 
         await refreshState();
 
@@ -327,19 +410,27 @@ async function start() {
         $("loginmsg").textContent =
             "Start failed: " + error.message;
 
-        console.error("Start error:", error);
+        console.error(
+            "Start error:",
+            error
+        );
 
     } finally {
         await refreshState();
     }
 }
 
-// --------------------------------------
+
+// ==================================================
 // STOP AUTOMATION
-// --------------------------------------
+// ==================================================
 
 async function stop() {
     const button = $("stop");
+
+    if (button.disabled) {
+        return;
+    }
 
     button.disabled = true;
 
@@ -357,89 +448,126 @@ async function stop() {
         $("loginmsg").textContent =
             "Stop failed: " + error.message;
 
-        console.error("Stop error:", error);
+        console.error(
+            "Stop error:",
+            error
+        );
 
     } finally {
         await refreshState();
     }
 }
 
-// --------------------------------------
+
+// ==================================================
 // LIVE LOGS
-// --------------------------------------
+// FIXED: SUPPORTS STRING AND OBJECT LOGS
+// ==================================================
 
 function renderLogs(logs) {
     const container = $("logs");
 
     container.replaceChildren();
 
-    if (!Array.isArray(logs) || logs.length === 0) {
+    if (
+        !Array.isArray(logs) ||
+        logs.length === 0
+    ) {
         const empty = document.createElement("div");
 
         empty.className = "log-empty";
         empty.textContent = "Waiting for activity...";
 
         container.appendChild(empty);
+
         return;
     }
 
     logs.forEach(entry => {
         const line = document.createElement("div");
+
         line.className = "log-entry";
 
-        const time = document.createElement("span");
-        time.className = "log-time";
-        time.textContent = entry.time || "";
+        let logText = "";
 
-        const message = document.createElement("span");
-        message.className = "log-message";
-        message.textContent = entry.message || "";
+        // Current Python backend sends string logs.
+        if (typeof entry === "string") {
+            logText = entry;
+        }
 
-        line.appendChild(time);
-        line.appendChild(message);
+        // Also support object-format logs.
+        else if (
+            entry &&
+            typeof entry === "object"
+        ) {
+            const time = entry.time || "";
+            const message = entry.message || "";
+
+            logText = time
+                ? `[${time}] ${message}`
+                : message;
+        }
+
+        const messageElement =
+            document.createElement("span");
+
+        messageElement.className = "log-message";
+
+        // textContent prevents HTML injection.
+        messageElement.textContent = logText;
+
+        line.appendChild(messageElement);
 
         container.appendChild(line);
     });
 
-    container.scrollTop = container.scrollHeight;
+    container.scrollTop =
+        container.scrollHeight;
 }
 
-// --------------------------------------
+
+// ==================================================
 // DASHBOARD STATE
-// --------------------------------------
+// ==================================================
 
 async function refreshState() {
     try {
         const response = await api("/api/state");
 
-        // Supports either root-level state or nested state.
+        // Supports root-level or nested state.
         const data = response.state || response;
 
         const connected = Boolean(
             response.connected ?? data.connected
         );
 
-        const running = Boolean(data.running);
+        const running = Boolean(
+            data.running
+        );
 
-        $("status").textContent = running
+        const status = $("status");
+
+        status.textContent = running
             ? "Running"
             : connected
                 ? "Connected"
                 : "Disconnected";
 
-        $("status").className =
+        status.className =
             "status" +
-            (running
-                ? " running"
-                : connected
-                    ? " connected"
-                    : "");
+            (
+                running
+                    ? " running"
+                    : connected
+                        ? " connected"
+                        : ""
+            );
 
         $("account").textContent =
             data.account || "Not connected";
 
         $("current").value =
-            data.current_name || "";
+            data.current_name || "—";
 
         const count = Number(
             data.messages_count ??
@@ -448,30 +576,51 @@ async function refreshState() {
         );
 
         $("messageCount").textContent =
-            `${count} message${count === 1 ? "" : "s"}`;
+            `${count} message` +
+            (count === 1 ? "" : "s");
 
-        $("start").disabled = !connected || running;
-        $("stop").disabled = !running;
+        // Button states.
+        $("start").disabled =
+            !connected || running;
 
+        $("stop").disabled =
+            !running;
+
+        // Live logs.
         renderLogs(
             data.logs ||
             response.logs ||
             []
         );
 
-    } catch (error) {
-        $("status").textContent = "Server unavailable";
-        $("status").className = "status error";
+        // Show sender pause state.
+        if (data.message_sender_paused) {
+            $("messageFileStatus").textContent =
+                "Message Sender paused after an error. " +
+                "Name Changer may still be running.";
+        }
 
-        console.error("State refresh error:", error);
+    } catch (error) {
+        $("status").textContent =
+            "Server unavailable";
+
+        $("status").className =
+            "status error";
+
+        console.error(
+            "State refresh error:",
+            error
+        );
     }
 }
 
-// --------------------------------------
+
+// ==================================================
 // INITIALIZE DASHBOARD
-// --------------------------------------
+// ==================================================
 
 function initialize() {
+
     const requiredIds = [
         "session",
         "login",
@@ -494,35 +643,76 @@ function initialize() {
         "logs"
     ];
 
-    const missing = requiredIds.filter(id => !$(id));
+    const missing = requiredIds.filter(
+        id => !$(id)
+    );
 
     if (missing.length > 0) {
-        console.error("Missing HTML elements:", missing);
+        console.error(
+            "Missing HTML elements:",
+            missing
+        );
+
         return;
     }
 
-    $("login").addEventListener("click", login);
-    $("logout").addEventListener("click", logout);
-    $("uploadMessages").addEventListener("click", uploadMessages);
-    $("start").addEventListener("click", start);
-    $("stop").addEventListener("click", stop);
+    // Button event listeners.
+    $("login").addEventListener(
+        "click",
+        login
+    );
 
-    console.log("GROUP LOCKER APP.JS LOADED");
+    $("logout").addEventListener(
+        "click",
+        logout
+    );
 
+    $("uploadMessages").addEventListener(
+        "click",
+        uploadMessages
+    );
+
+    $("start").addEventListener(
+        "click",
+        start
+    );
+
+    $("stop").addEventListener(
+        "click",
+        stop
+    );
+
+    console.log(
+        "GROUP LOCKER APP.JS LOADED"
+    );
+
+    // Initial dashboard data.
     loadMessages();
+
     refreshState();
 
+    // Avoid duplicate polling timers.
     if (refreshTimer) {
         clearInterval(refreshTimer);
     }
 
-    refreshTimer = setInterval(() => {
-        refreshState();
-    }, 3000);
+    // Refresh status and logs every 3 seconds.
+    refreshTimer = setInterval(
+        refreshState,
+        3000
+    );
 }
 
+
+// ==================================================
+// DOCUMENT READY
+// ==================================================
+
 if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", initialize);
+    document.addEventListener(
+        "DOMContentLoaded",
+        initialize
+    );
 } else {
     initialize();
 }
