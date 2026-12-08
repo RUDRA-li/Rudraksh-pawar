@@ -1,262 +1,188 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-    <title>GROUP LOCKER</title>
-
-    <link rel="stylesheet" href="/static/style.css?v=2">
+    <title>Group Locker</title>
+    <link rel="stylesheet" href="/static/style.css?v=3">
 </head>
-
 <body>
 
-<main class="shell">
+    <main class="shell">
 
-    <!-- HEADER -->
-    <header>
-        <div class="brand">◎ GROUP LOCKER</div>
+        <header class="brand">
+            <div class="brand-icon">GL</div>
+            <div>
+                <h1>Group Locker</h1>
+                <p>Instagram Group Automation Dashboard</p>
+            </div>
+        </header>
 
-        <div class="subtitle">
-            INSTAGRAM ACCOUNT CONTROL PANEL
-        </div>
-
-        <div class="dots">
-            <i></i>
-            <i></i>
-            <i></i>
-            <i></i>
-        </div>
-    </header>
-
-
-    <!-- 01 INSTAGRAM LOGIN -->
-    <section>
-
-        <h3>
-            <b>01</b> INSTAGRAM LOGIN
-        </h3>
-
-        <div class="panel">
-
-            <div class="tabs">
-                <button class="selected" type="button">
-                    Session Token
-                </button>
-
-                <button type="button" disabled>
-                    Username / Password
-                </button>
+        <!-- Instagram Login -->
+        <section class="panel">
+            <div class="section-heading">
+                <div>
+                    <h2>Instagram Account</h2>
+                    <p>Connect your Instagram session</p>
+                </div>
+                <span class="status" id="status">Disconnected</span>
             </div>
 
-            <label for="session">
-                SESSION TOKEN
-            </label>
-
+            <label for="session">Session ID</label>
             <input
-                id="session"
                 type="password"
+                id="session"
+                placeholder="Paste your Instagram session ID"
                 autocomplete="off"
-                placeholder="Paste Instagram session ID"
             >
-
-            <small>
-                Your session ID is sent over HTTPS.
-                Never share it with anyone.
-            </small>
 
             <div class="actions">
-
-                <button
-                    class="green"
-                    id="login"
-                    type="button"
-                >
-                    ➜ LOGIN
-                </button>
-
-                <button
-                    class="red"
-                    id="logout"
-                    type="button"
-                >
-                    ⇥ LOGOUT
-                </button>
-
+                <button class="btn primary" id="login">Connect Account</button>
+                <button class="btn secondary" id="logout">Disconnect</button>
             </div>
 
-            <div
-                id="loginmsg"
-                class="hint"
-                role="status"
-                aria-live="polite"
-            ></div>
+            <p class="feedback" id="loginmsg"></p>
+            <p class="account-info">Account: <strong id="account">Not connected</strong></p>
+        </section>
 
-        </div>
-
-    </section>
-
-
-    <!-- 02 GROUP CONFIGURATION -->
-    <section>
-
-        <h3>
-            <b>02</b> GROUP CONFIGURATION
-        </h3>
-
-        <div class="panel">
-
-            <div class="notice">
-                🔒 <strong>Group Name Locker</strong>
-                <br>
-                The worker checks the selected group and attempts
-                to restore the configured name when it differs.
+        <!-- Group Settings -->
+        <section class="panel">
+            <div class="section-heading">
+                <div>
+                    <h2>Group Name Changer</h2>
+                    <p>Keep your selected group name updated</p>
+                </div>
             </div>
 
-
-            <label for="thread">
-                GROUP THREAD ID
-            </label>
-
+            <label for="thread">Group Thread ID</label>
             <input
+                type="text"
                 id="thread"
-                type="text"
-                placeholder="Enter group Thread ID"
-                autocomplete="off"
+                placeholder="Enter Instagram group thread ID"
             >
 
-
-            <label for="name">
-                LOCKED GROUP NAME
-            </label>
-
+            <label for="name">Locked Group Name</label>
             <input
+                type="text"
                 id="name"
-                type="text"
-                value="GROUP LOCKED"
-                placeholder="Enter locked group name"
+                placeholder="Enter the group name"
+                maxlength="100"
             >
 
-
-            <label for="interval">
-                CHECK INTERVAL (SECONDS)
-            </label>
-
+            <label for="interval">Name Changer Interval (seconds)</label>
             <input
-                id="interval"
                 type="number"
+                id="interval"
                 min="5"
                 max="300"
-                value="5"
+                value="30"
             >
 
-
-            <label for="current">
-                CURRENT GROUP NAME
-            </label>
-
+            <label for="current">Current Group Name</label>
             <input
-                id="current"
                 type="text"
-                value="—"
+                id="current"
+                placeholder="Current group name"
                 disabled
             >
+        </section>
 
+        <!-- Message Sender -->
+        <section class="panel">
+            <div class="section-heading">
+                <div>
+                    <h2>Message Sender</h2>
+                    <p>Upload messages and cycle through them in order</p>
+                </div>
+                <span class="count" id="messageCount">0 messages</span>
+            </div>
 
-            <div class="actions">
+            <label for="messagesFile">Upload messages.txt</label>
 
-                <button
-                    class="green"
-                    id="start"
-                    type="button"
+            <div class="file-row">
+                <input
+                    type="file"
+                    id="messagesFile"
+                    accept=".txt,text/plain"
                 >
-                    ▶ START LOCKER
+                <button class="btn secondary" id="uploadMessages">
+                    Upload
+                </button>
+            </div>
+
+            <p class="feedback" id="messageFileStatus">
+                No messages uploaded yet.
+            </p>
+
+            <label for="messagePreview">Message Preview</label>
+            <textarea
+                id="messagePreview"
+                rows="6"
+                placeholder="Your uploaded messages will appear here..."
+                readonly
+            ></textarea>
+
+            <label for="messageInterval">Message Interval (seconds)</label>
+            <input
+                type="number"
+                id="messageInterval"
+                min="10"
+                max="60"
+                value="30"
+            >
+
+            <p class="hint">
+                Each non-empty line in your TXT file is treated as one message.
+                Messages repeat from the beginning after the last line.
+            </p>
+        </section>
+
+        <!-- Automation Controls -->
+        <section class="panel control-panel">
+            <div class="section-heading">
+                <div>
+                    <h2>Automation Controls</h2>
+                    <p>Control both features together</p>
+                </div>
+            </div>
+
+            <div class="actions main-actions">
+                <button class="btn start-btn" id="start">
+                    START
                 </button>
 
-                <button
-                    class="red"
-                    id="stop"
-                    type="button"
-                >
-                    ■ STOP
+                <button class="btn stop-btn" id="stop">
+                    STOP
                 </button>
-
             </div>
 
-        </div>
+            <p class="hint">
+                Start only for groups you manage and where participants have
+                agreed to automated messages. Stop if Instagram displays a
+                security challenge, restriction, or rate-limit warning.
+            </p>
+        </section>
 
-    </section>
-
-
-    <!-- 03 STATUS -->
-    <section>
-
-        <h3>
-            <b>03</b> STATUS
-        </h3>
-
-        <div class="stats">
-
-            <div class="stat">
-
-                <strong id="status">
-                    OFF
-                </strong>
-
-                <span>
-                    Instagram login / monitor
-                </span>
-
+        <!-- Live Logs -->
+        <section class="panel">
+            <div class="section-heading">
+                <div>
+                    <h2>Live Logs</h2>
+                    <p>Recent activity from your dashboard</p>
+                </div>
             </div>
 
-
-            <div class="stat">
-
-                <strong id="account">
-                    —
-                </strong>
-
-                <span>
-                    Account
-                </span>
-
+            <div class="logs" id="logs">
+                <div class="log-empty">Waiting for activity...</div>
             </div>
+        </section>
 
-        </div>
+        <footer>
+            <p>Group Locker · Instagram Automation Dashboard</p>
+        </footer>
 
-    </section>
+    </main>
 
-
-    <!-- 04 LIVE LOGS -->
-    <section>
-
-        <h3>
-            <b>04</b> LIVE LOGS
-        </h3>
-
-        <div
-            class="logs"
-            id="logs"
-            role="log"
-            aria-live="polite"
-        >
-            Waiting for activity...
-        </div>
-
-    </section>
-
-
-    <!-- FOOTER -->
-    <footer>
-        GROUP LOCKER · INSTAGRAM MONITOR
-    </footer>
-
-</main>
-
-
-<!-- JAVASCRIPT -->
-<script src="/static/app.js?v=2" defer></script>
-
+    <script src="/static/app.js?v=3"></script>
 </body>
 </html>
