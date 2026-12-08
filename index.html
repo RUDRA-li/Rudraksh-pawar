@@ -1,0 +1,20 @@
+<!doctype html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GROUP LOCKER</title><link rel="stylesheet" href="/static/style.css"></head>
+<body><main class="shell">
+<header><div class="brand">◎ GROUP LOCKER</div><div class="subtitle">INSTAGRAM ACCOUNT CONTROL PANEL</div><div class="dots"><i></i><i></i><i></i><i></i></div></header>
+<section><h3><b>01</b> INSTAGRAM LOGIN</h3><div class="panel">
+<div class="tabs"><button class="selected">Session Token</button><button disabled>Username / Password</button></div>
+<label>SESSION TOKEN</label><input id="session" type="password" autocomplete="off" placeholder="Paste Instagram session ID">
+<small>Session ID is sent to this server over HTTPS and kept in memory only. It is not saved in config or logs.</small>
+<div class="actions"><button class="green" id="login">➜ LOGIN</button><button class="red" id="logout">⇥ LOGOUT</button></div><div id="loginmsg" class="hint"></div></div></section>
+<section><h3><b>02</b> GROUP CONFIGURATION</h3><div class="panel">
+<div class="notice">🔒 <strong>Group Name Locker</strong><br>The worker checks the selected group and attempts to restore the configured name when it differs.</div>
+<label>GROUP THREAD ID</label><input id="thread" placeholder="Enter group Thread ID">
+<label>LOCKED GROUP NAME</label><input id="name" value="GROUP LOCKED">
+<label>CHECK INTERVAL (SECONDS)</label><input id="interval" type="number" min="5" max="300" value="5">
+<label>CURRENT GROUP NAME</label><input id="current" value="—" disabled>
+<div class="actions"><button class="green" id="start">▶ START LOCKER</button><button class="red" id="stop">■ STOP</button></div></div></section>
+<section><h3><b>03</b> STATUS</h3><div class="stats"><div class="stat"><strong id="status">OFF</strong><span>Instagram login / monitor</span></div><div class="stat"><strong id="account">—</strong><span>Account</span></div></div></section>
+<section><h3><b>04</b> LIVE LOGS</h3><div class="logs" id="logs">Waiting for activity…</div></section>
+<footer>GROUP LOCKER · PRIVATE API CLIENT</footer></main><script src="/static/app.js"></script></body></html>
